@@ -1,0 +1,5 @@
+{
+  "name": "chipforge",
+  "version": "0.1.0",
+  "description": "AI-powered FPGA development toolkit with Verilog simulation and knowledge graph"
+}

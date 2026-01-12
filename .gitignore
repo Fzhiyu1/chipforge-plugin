@@ -1,0 +1,14 @@
+# Test files
+.chipforge/
+
+# Claude Code temp files
+tmpclaude-*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
