@@ -77,45 +77,47 @@ When user requests to design/implement a Verilog module, follow this workflow:
 | `vcd2wavedrom.exe` | VCD to WaveJSON converter |
 | `chipforge-kg.exe` | Knowledge graph CLI |
 
-## Windows Execution (IMPORTANT)
+## Execution Rules (IMPORTANT)
 
-On Windows, ALWAYS use PowerShell to execute tools:
+<rules>
+- On Windows, executable paths MUST use backslash `\`, NOT forward slash `/`
+- The ${SKILL_DIR} variable expands with forward slashes, you MUST convert to backslashes
+- Conversion: Replace all `/` with `\` in the path
+- Example: C:/Users/name/.claude/skills/chipforge → C:\Users\name\.claude\skills\chipforge
+- Source file paths (after cd) can use forward slash: rtl/module.v
+</rules>
+
+### Command Format:
 ```bash
-powershell -Command "& '${SKILL_DIR}/bin/<tool>' <args> 2>&1"
+cd "<working_dir>" && "<SKILL_DIR_WITH_BACKSLASH>\bin\iverilog\iverilog.exe" -B "<SKILL_DIR_WITH_BACKSLASH>\bin\iverilog\lib\ivl" <args>
 ```
 
-Example:
+### Example:
 ```bash
-powershell -Command "& '${SKILL_DIR}/bin/iverilog/iverilog.exe' -B '${SKILL_DIR}/bin/iverilog/lib/ivl' -o sim.vvp rtl/*.v tb/*.v 2>&1"
+cd "C:/Users/name/project" && "C:\Users\name\.claude\skills\chipforge\bin\iverilog\iverilog.exe" -B "C:\Users\name\.claude\skills\chipforge\bin\iverilog\lib\ivl" -o sim.vvp rtl/module.v tb/testbench.v
 ```
-
-**DO NOT use**:
-- Direct path execution (will fail)
-- `cmd /c` (output not captured properly)
 
 ## Part 1: Verilog Simulation
 
 ### Syntax Check
 ```bash
-"${SKILL_DIR}/bin/iverilog/iverilog.exe" -B "${SKILL_DIR}/bin/iverilog/lib/ivl" -t null "<file.v>"
+cd "<working_dir>" && "<SKILL_DIR_BACKSLASH>\bin\iverilog\iverilog.exe" -B "<SKILL_DIR_BACKSLASH>\bin\iverilog\lib\ivl" -t null rtl/module.v
 ```
 
 ### Compile and Simulate
 ```bash
-"${SKILL_DIR}/bin/iverilog/iverilog.exe" -B "${SKILL_DIR}/bin/iverilog/lib/ivl" -o sim.vvp <file1.v> <file2.v> ...
-"${SKILL_DIR}/bin/iverilog/vvp.exe" sim.vvp
+# Step 1: Compile
+cd "<working_dir>" && "<SKILL_DIR_BACKSLASH>\bin\iverilog\iverilog.exe" -B "<SKILL_DIR_BACKSLASH>\bin\iverilog\lib\ivl" -o sim.vvp rtl/module.v tb/testbench.v
+
+# Step 2: Simulate
+cd "<working_dir>" && "<SKILL_DIR_BACKSLASH>\bin\iverilog\vvp.exe" sim.vvp
 ```
 
 ### Waveform Analysis (vcd2wavedrom)
 
-**Basic usage** - output to stdout:
+**Basic usage:**
 ```bash
-"${SKILL_DIR}/bin/vcd2wavedrom.exe" -i <vcd_file> --top
-```
-
-**Save to file**:
-```bash
-"${SKILL_DIR}/bin/vcd2wavedrom.exe" -i <vcd_file> -o waveform.json --top
+cd "<working_dir>" && "<SKILL_DIR_BACKSLASH>\bin\vcd2wavedrom.exe" -i sim.vcd --top
 ```
 
 **Parameters**:
@@ -124,24 +126,22 @@ powershell -Command "& '${SKILL_DIR}/bin/iverilog/iverilog.exe' -B '${SKILL_DIR}
 | `-i` | Input VCD file (required) | `-i sim.vcd` |
 | `-o` | Output JSON file | `-o wave.json` |
 | `--top` | Include top-level signals | `--top` |
-| `-r` | Sample rate in time units | `-r 1000` (sample every 1000 units) |
+| `-r` | Sample rate in time units | `-r 1000` |
 | `-t` | Max time to analyze | `-t 100000` |
 | `-f` | Time offset (start from) | `-f 10000` |
-| `-z` | Horizontal scale | `-z 2` |
 
-**Recommended usage for detailed waveforms**:
+### Sampling Rate Strategy
+
+**Step 1:** Run with default (no -r flag) first
+
+**Step 2:** If no signal changes, use formula: `sample_rate = simulation_end_time / 500`
+
+**Step 3:** For specific time range:
 ```bash
-# For short simulations (< 1000 time units)
-"${SKILL_DIR}/bin/vcd2wavedrom.exe" -i sim.vcd --top -r 10
-
-# For medium simulations (1000-100000 time units)
-"${SKILL_DIR}/bin/vcd2wavedrom.exe" -i sim.vcd --top -r 1000
-
-# For long simulations, focus on specific time range
-"${SKILL_DIR}/bin/vcd2wavedrom.exe" -i sim.vcd --top -f 10000 -t 50000 -r 100
+cd "<working_dir>" && "<SKILL_DIR_BACKSLASH>\bin\vcd2wavedrom.exe" -i sim.vcd --top -f <start> -t <end> -r <rate>
 ```
 
-**TIP**: If waveform shows no changes, reduce sample rate (-r) value.
+**LIMIT: Do NOT retry more than 2 times.**
 
 ## Part 2: Knowledge Graph
 
@@ -207,3 +207,26 @@ powershell -Command "& '${SKILL_DIR}/bin/chipforge-kg.exe' delete-relation <grap
 ```bash
 powershell -Command "$json = Get-Content props.json -Raw; & '${SKILL_DIR}/bin/chipforge-kg.exe' update-node <graph-id> <node-id> $json 2>&1"
 ```
+
+---
+
+## Cleanup (use cross-platform commands)
+
+After completing tasks, clean up temporary files:
+```bash
+rm -f props.json sim.vvp
+```
+
+**DO NOT use Windows-specific commands like `del` - they fail in Git Bash.**
+
+---
+
+## Common Mistakes to Avoid
+
+| Mistake | Correct Approach |
+|---------|------------------|
+| Using `\` in paths | Use `/` forward slash |
+| Using `del` command | Use `rm -f` |
+| Retrying waveform analysis >2 times | Use formula: rate = end_time / 500 |
+| Running iverilog without `cd` first | Always `cd` to working dir first |
+| Using `add` instead of `add-node` | Use exact command names |
